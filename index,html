@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sky Dodge</title>
+  <meta name="description" content="Sky Dodge – a tiny, mobile-friendly arcade game you can publish anywhere." />
+  <meta name="theme-color" content="#0ea5e9" />
+  <style>
+    :root{
+      --bg:#0b1220; /* deep space */
+      --panel:#0f172a;
+      --card:#111827cc;
+      --accent:#38bdf8; /* sky */
+      --accent-2:#22d3ee; /* glow */
+      --good:#34d399;
+      --bad:#f43f5e;
+      --text:#e5e7eb;
+      --muted:#94a3b8;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;background:radial-gradient(1200px 800px at 70% -10%, #1f2a44 0%, #0b1220 60%, #060914 100%);color:var(--text);font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji"}
+    a{color:var(--accent)}
+    button{appearance:none;border:none;background:linear-gradient(180deg, #22d3ee, #38bdf8);color:#001018;font-weight:700;padding:12px 16px;border-radius:14px;cursor:pointer;box-shadow:0 10px 20px #22d3ee33, inset 0 -2px 0 #0004;transition:transform .08s ease, filter .2s ease}
+    button:active{transform:translateY(1px)}
+    button.secondary{background:#111827;color:#d1d5db;border:1px solid #334155}
+    .wrap{display:grid;grid-template-rows:auto 1fr auto;min-height:100%;}
+    header, footer{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;gap:10px}
+    header{backdrop-filter:blur(6px);background:#0b1220aa;border-bottom:1px solid #1f2937}
+    footer{backdrop-filter:blur(6px);background:#0b1220aa;border-top:1px solid #1f2937}
+    .brand{display:flex;align-items:center;gap:10px}
+    .badge{font-size:12px;color:var(--muted)}
+    .hud{display:flex;gap:10px;align-items:center}
+    .stat{background:var(--card);padding:8px 12px;border-radius:12px;border:1px solid #1f2937;display:flex;gap:8px;align-items:center}
+    .stat b{font-variant-numeric:tabular-nums}
+    .center{position:relative;display:grid;place-items:center;padding:8px}
+    #game{display:block;width:min(96vw,900px);height:min(65vh,70vw);max-height:70vh;background:linear-gradient(180deg, #0b1220, #0a1a2e);border-radius:20px;border:1px solid #1f2937;box-shadow:0 40px 80px #0006, inset 0 0 0 1px #0007}
+    .overlay{position:absolute;inset:0;display:grid;place-items:center;padding:16px;pointer-events:none}
+    .card{max-width:680px;background:linear-gradient(180deg,#0b1220dd,#0b1220cc);border:1px solid #1f2937;border-radius:20px;box-shadow:0 20px 60px #000a;padding:24px;pointer-events:auto}
+    .title{font-size:clamp(24px,4vw,36px);font-weight:800;letter-spacing:.2px;line-height:1.1;margin:0 0 6px}
+    .subtitle{color:var(--muted);margin:0 0 16px}
+    .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+    .controls{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:12px}
+    .kbd{font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;font-size:13px;background:#0b1220;border:1px solid #233045;border-radius:10px;padding:6px 8px;color:#d1d5db}
+    .pill{background:#0b1220;border:1px solid #1f2937;border-radius:999px;padding:6px 10px;color:#cbd5e1}
+    .hidden{display:none}
+    /* Mobile touchpad */
+    .touchpad{position:absolute;left:8px;right:8px;bottom:8px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+    .touchpad button{width:48%;padding:16px;border-radius:16px;background:#101827aa;border:1px solid #1f293766;color:#e5e7eb;pointer-events:auto}
+    /* Toast */
+    .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:10px;background:#0b1220d9;border:1px solid #1f2937;padding:10px 14px;border-radius:12px;color:#cbd5e1;box-shadow:0 10px 30px #000a}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 2l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 15.9 6.8 18l1-5.8-4.2-4.1 5.8-.8L12 2z" fill="url(#g)"/>
+          <defs><linearGradient id="g" x1="0" x2="24" y1="0" y2="24" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#22d3ee"/><stop offset="1" stop-color="#38bdf8"/></linearGradient></defs>
+        </svg>
+        <div>
+          <div style="font-weight:800;line-height:1">Sky Dodge</div>
+          <div class="badge">Publish-ready • Mobile-friendly</div>
+        </div>
+      </div>
+      <div class="hud">
+        <div class="stat">Score&nbsp;<b id="score">0</b></div>
+        <div class="stat">Best&nbsp;<b id="best">0</b></div>
+        <button id="muteBtn" class="secondary" title="Toggle sound">🔊 Sound</button>
+        <button id="pauseBtn" class="secondary" title="Pause/Resume (P)">⏸️ Pause</button>
+      </div>
+    </header>
+
+    <main class="center">
+      <canvas id="game" width="900" height="600" aria-label="Sky Dodge game canvas" role="img"></canvas>
+
+      <div class="overlay" id="startOverlay">
+        <div class="card">
+          <h1 class="title">Dodge the skyfall. Collect the sparks.</h1>
+          <p class="subtitle">Move left/right to avoid red meteors and grab green orbs for bonus points. Works on keyboard and touch.</p>
+          <div class="controls">
+            <div class="pill">← / A — Move left</div>
+            <div class="pill">→ / D — Move right</div>
+            <div class="pill">P — Pause</div>
+            <div class="pill">R — Restart</div>
+          </div>
+          <div class="row">
+            <button id="startBtn">Play</button>
+            <button id="howBtn" class="secondary">How to play</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="howOverlay">
+        <div class="card">
+          <h2 class="title" style="font-size:24px">How to play</h2>
+          <ul style="margin:0 0 12px 18px;line-height:1.6">
+            <li>Avoid <b style="color:var(--bad)">red meteors</b>. Hitting one ends the run.</li>
+            <li>Collect <b style="color:var(--good)">green orbs</b> for +5 points.</li>
+            <li>Survive longer to earn a higher <b>time score</b>.</li>
+            <li>Use <b>←/→ (or A/D)</b> or tap the on-screen buttons on mobile.</li>
+          </ul>
+          <div class="row"><button id="closeHow" class="secondary">Back</button></div>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="gameOverOverlay">
+        <div class="card">
+          <h2 class="title">Game over</h2>
+          <p class="subtitle">Your score: <b id="finalScore">0</b> • Best: <b id="finalBest">0</b></p>
+          <div class="row">
+            <button id="restartBtn">Play again</button>
+            <button id="shareBtn" class="secondary">Share score</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="touchpad" id="touchpad">
+        <button id="leftBtn" aria-label="Move left">⬅️ Hold Left</button>
+        <button id="rightBtn" aria-label="Move right">➡️ Hold Right</button>
+      </div>
+    </main>
+
+    <footer>
+      <div class="badge">© <span id="year"></span> Sky Dodge</div>
+      <div class="badge">Made with ♥ — publish anywhere</div>
+    </footer>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script>
+  (()=>{
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+
+    const ui = {
+      score: document.getElementById('score'),
+      best: document.getElementById('best'),
+      startOverlay: document.getElementById('startOverlay'),
+      howOverlay: document.getElementById('howOverlay'),
+      gameOverOverlay: document.getElementById('gameOverOverlay'),
+      finalScore: document.getElementById('finalScore'),
+      finalBest: document.getElementById('finalBest'),
+      startBtn: document.getElementById('startBtn'),
+      howBtn: document.getElementById('howBtn'),
+      closeHow: document.getElementById('closeHow'),
+      restartBtn: document.getElementById('restartBtn'),
+      shareBtn: document.getElementById('shareBtn'),
+      pauseBtn: document.getElementById('pauseBtn'),
+      muteBtn: document.getElementById('muteBtn'),
+      leftBtn: document.getElementById('leftBtn'),
+      rightBtn: document.getElementById('rightBtn'),
+      toast: document.getElementById('toast'),
+      year: document.getElementById('year'),
+      touchpad: document.getElementById('touchpad'),
+    };
+
+    ui.year.textContent = new Date().getFullYear();
+
+    // Responsive canvas sizing
+    function fitCanvas(){
+      const style = getComputedStyle(canvas);
+      const w = Math.min(window.innerWidth*0.96, 900);
+      const h = Math.min(window.innerHeight*0.65, w*2/3);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.style.width = w+"px"; canvas.style.height = h+"px";
+      canvas.width = Math.round(w*dpr); canvas.height = Math.round(h*dpr);
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+    }
+    fitCanvas();
+    addEventListener('resize', fitCanvas);
+
+    // Game state
+    const state = {
+      running:false,
+      paused:false,
+      t:0,
+      score:0,
+      best: Number(localStorage.getItem('sky_dodge_best')||0),
+      player:{x:450,y:520,w:48,h:20,speed:6,vx:0,ax:0},
+      meteors:[],
+      orbs:[],
+      particles:[],
+      nextMeteor:0,
+      nextOrb:0,
+      sound:true,
+    };
+
+    ui.best.textContent = state.best;
+
+    // Sounds (tiny synth via WebAudio)
+    const actx = new (window.AudioContext||window.webkitAudioContext||function(){})();
+    function beep(freq=440, dur=0.08, type='sine', gain=0.02){
+      if(!actx || !state.sound) return;
+      const o = actx.createOscillator();
+      const g = actx.createGain();
+      o.type=type; o.frequency.value=freq; g.gain.value=gain;
+      o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime+dur);
+    }
+
+    // Input
+    const keys = new Set();
+    addEventListener('keydown',e=>{keys.add(e.key.toLowerCase()); if(['arrowleft','arrowright','a','d'].includes(e.key.toLowerCase())) e.preventDefault();});
+    addEventListener('keyup',e=>{keys.delete(e.key.toLowerCase());});
+
+    // Touch controls
+    let leftHeld=false, rightHeld=false;
+    ui.leftBtn.addEventListener('touchstart',e=>{e.preventDefault(); leftHeld=true;});
+    ui.leftBtn.addEventListener('touchend',e=>{leftHeld=false;});
+    ui.rightBtn.addEventListener('touchstart',e=>{e.preventDefault(); rightHeld=true;});
+    ui.rightBtn.addEventListener('touchend',e=>{rightHeld=false;});
+
+    // Buttons
+    ui.startBtn.onclick = start;
+    ui.restartBtn.onclick = ()=>{hide(ui.gameOverOverlay); start();};
+    ui.howBtn.onclick = ()=>{show(ui.howOverlay);};
+    ui.closeHow.onclick = ()=>{hide(ui.howOverlay)};
+    ui.pauseBtn.onclick = togglePause;
+    ui.muteBtn.onclick = ()=>{state.sound=!state.sound; ui.muteBtn.textContent = state.sound? '🔊 Sound':'🔇 Muted'; toast(state.sound? 'Sound on':'Sound off');}
+    ui.shareBtn.onclick = shareScore;
+
+    addEventListener('visibilitychange',()=>{ if(document.hidden && state.running) pause(); });
+
+    function show(el){el.classList.remove('hidden');}
+    function hide(el){el.classList.add('hidden');}
+
+    function start(){
+      state.running=true; state.paused=false; state.t=0; state.score=0;
+      state.player.x = canvas.width/2/ (window.devicePixelRatio||1); state.player.vx=0; state.player.ax=0;
+      state.meteors.length=0; state.orbs.length=0; state.particles.length=0; state.nextMeteor=0; state.nextOrb=120;
+      hide(ui.startOverlay); hide(ui.howOverlay); hide(ui.gameOverOverlay);
+      loop();
+    }
+
+    function gameOver(){
+      state.running=false; beep(120,0.2,'sawtooth',0.03); beep(100,0.25,'sawtooth',0.03);
+      state.best = Math.max(state.best, state.score);
+      localStorage.setItem('sky_dodge_best', String(state.best));
+      ui.best.textContent = state.best;
+      ui.finalScore.textContent = state.score;
+      ui.finalBest.textContent = state.best;
+      show(ui.gameOverOverlay);
+    }
+
+    function pause(){ state.paused=true; ui.pauseBtn.textContent='▶️ Resume'; toast('Paused'); }
+    function resume(){ state.paused=false; ui.pauseBtn.textContent='⏸️ Pause'; toast('Resumed'); requestAnimationFrame(loop); }
+    function togglePause(){ if(!state.running){return} state.paused?resume():pause(); }
+
+    function shareScore(){
+      const text = `I scored ${state.best} in Sky Dodge!`;
+      const url = location.href;
+      if(navigator.share){ navigator.share({title:'Sky Dodge', text, url}).catch(()=>{}); }
+      else {
+        navigator.clipboard?.writeText(text+" "+url);
+        toast('Copied share text to clipboard!');
+      }
+    }
+
+    function toast(msg){
+      ui.toast.textContent = msg; ui.toast.classList.remove('hidden');
+      clearTimeout(ui.toast._t); ui.toast._t = setTimeout(()=>ui.toast.classList.add('hidden'), 1600);
+    }
+
+    // Entities
+    function spawnMeteor(){
+      const w = rand(22,48), h = w*1.2;
+      const x = rand(w/2, canvas.clientWidth - w/2);
+      const speed = rand(2.2, 5) + Math.min(4, state.t/1200);
+      state.meteors.push({x,y:-h,w,h,vy:speed,rot:rand(-.02,.02),a:rand(0,Math.PI*2)});
+    }
+    function spawnOrb(){
+      const r = rand(10,16);
+      const x = rand(r, canvas.clientWidth - r);
+      const speed = rand(1.8,3.2);
+      state.orbs.push({x,y:-r*2,r,vy:speed,a:0});
+    }
+
+    function addBurst(x,y,color){
+      for(let i=0;i<16;i++){
+        state.particles.push({x,y,vx:rand(-2,2),vy:rand(-2,2),life:rand(20,40),color});
+      }
+    }
+
+    function rectsOverlap(a,b){ return Math.abs(a.x-b.x) < (a.w+b.w)/2 && Math.abs(a.y-b.y) < (a.h+b.h)/2 }
+
+    function loop(){
+      if(!state.running) return;
+      if(state.paused) return;
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    function update(){
+      state.t++;
+      // input → acceleration
+      const left = keys.has('arrowleft')||keys.has('a')||leftHeld;
+      const right= keys.has('arrowright')||keys.has('d')||rightHeld;
+      state.player.ax = (right?1:0) - (left?1:0);
+      // player physics
+      state.player.vx += state.player.ax * 0.8;
+      state.player.vx *= 0.92;
+      state.player.vx = clamp(state.player.vx, -state.player.speed, state.player.speed);
+      state.player.x += state.player.vx;
+      state.player.x = clamp(state.player.x, state.player.w/2, canvas.clientWidth - state.player.w/2);
+
+      // spawn
+      if(state.t > state.nextMeteor){ state.nextMeteor = state.t + Math.max(14, 50 - Math.floor(state.t/90)); spawnMeteor(); }
+      if(state.t > state.nextOrb){ state.nextOrb = state.t + randInt(240, 420); spawnOrb(); }
+
+      // move meteors
+      for(const m of state.meteors){ m.y += m.vy; m.a += m.rot; }
+      // remove offscreen meteors
+      state.meteors = state.meteors.filter(m=>m.y < canvas.clientHeight + m.h);
+
+      // move orbs
+      for(const o of state.orbs){ o.y += o.vy; o.a += 0.08; }
+      state.orbs = state.orbs.filter(o=>o.y < canvas.clientHeight + o.r);
+
+      // collisions
+      const pbox = {x:state.player.x,y:state.player.y,w:state.player.w,h:state.player.h};
+      for(const m of state.meteors){
+        const mbox = {x:m.x,y:m.y,w:m.w,h:m.h};
+        if(rectsOverlap(pbox, mbox)){
+          addBurst(state.player.x, state.player.y, 'rgba(244,63,94,0.9)');
+          gameOver();
+          return;
+        }
+      }
+      for(let i=state.orbs.length-1;i>=0;i--){
+        const o = state.orbs[i];
+        const obox = {x:o.x,y:o.y,w:o.r*2,h:o.r*2};
+        if(rectsOverlap(pbox, obox)){
+          state.orbs.splice(i,1);
+          state.score += 5; ui.score.textContent = state.score;
+          beep(880,0.05,'triangle',0.04); addBurst(o.x,o.y,'rgba(52,211,153,0.9)');
+        }
+      }
+
+      // score over time
+      if(state.t % 30 === 0){ state.score += 1; ui.score.textContent = state.score; }
+
+      // particles
+      for(const prt of state.particles){ prt.x+=prt.vx; prt.y+=prt.vy; prt.vx*=0.98; prt.vy*=0.98; prt.life--; }
+      state.particles = state.particles.filter(p=>p.life>0);
+    }
+
+    function draw(){
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      ctx.clearRect(0,0,w,h);
+
+      // starfield background parallax
+      const t = state.t*0.5;
+      for(let i=0;i<80;i++){
+        const x = (i*97.3 + t*0.2) % w; const y = (i*53.1 + t*0.6) % h;
+        ctx.globalAlpha = 0.3 + ((i%5)/10);
+        ctx.fillStyle = i%3? '#94a3b8':'#cbd5e1';
+        ctx.fillRect(x,y,2,2);
+      }
+      ctx.globalAlpha = 1;
+
+      // player ship
+      const p = state.player; ctx.save(); ctx.translate(p.x, p.y);
+      ctx.fillStyle = '#22d3ee';
+      roundRect(ctx,-p.w/2,-p.h/2,p.w,p.h,6); ctx.fill();
+      ctx.fillStyle='#7dd3fc'; ctx.fillRect(-8,-p.h/2-6,16,6);
+      ctx.restore();
+
+      // meteors
+      for(const m of state.meteors){
+        ctx.save(); ctx.translate(m.x, m.y); ctx.rotate(m.a);
+        const grd = ctx.createLinearGradient(-m.w/2, -m.h/2, m.w/2, m.h/2);
+        grd.addColorStop(0,'#ef4444'); grd.addColorStop(1,'#f43f5e');
+        ctx.fillStyle = grd; roundRect(ctx,-m.w/2,-m.h/2,m.w,m.h,8); ctx.fill();
+        ctx.restore();
+      }
+
+      // orbs
+      for(const o of state.orbs){
+        const grd = ctx.createRadialGradient(o.x,o.y,2,o.x,o.y,o.r);
+        grd.addColorStop(0,'#a7f3d0'); grd.addColorStop(1,'#34d399');
+        ctx.fillStyle = grd; circle(ctx,o.x,o.y,o.r); ctx.fill();
+      }
+
+      // particles
+      for(const prt of state.particles){ ctx.globalAlpha = Math.max(0, prt.life/40); ctx.fillStyle=prt.color; circle(ctx,prt.x,prt.y,3); ctx.globalAlpha=1; }
+    }
+
+    // helpers
+    function rand(a,b){return Math.random()*(b-a)+a}
+    function randInt(a,b){return Math.floor(rand(a,b))}
+    function clamp(v,a,b){return Math.max(a, Math.min(b, v))}
+    function circle(c,x,y,r){c.beginPath(); c.arc(x,y,r,0,Math.PI*2); c.closePath();}
+    function roundRect(c,x,y,w,h,r){ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
+
+    // Hotkeys
+    addEventListener('keydown', e=>{
+      const k = e.key.toLowerCase();
+      if(k==='p'){ togglePause(); }
+      else if(k==='r'){ if(!state.running){ start(); } }
+      else if(k==='m'){ ui.muteBtn.click(); }
+      else if(k===' '){ if(!state.running){ start(); } }
+    });
+
+    // Show touchpad on small screens
+    function updateTouchpad(){ ui.touchpad.style.display = (innerWidth < 780 || innerHeight < 620)? 'flex':'none'; }
+    updateTouchpad(); addEventListener('resize', updateTouchpad);
+
+  })();
+  </script>
+</body>
+</html>
